@@ -26,6 +26,12 @@ html, body { height: 100%; overflow: hidden; }
   --accent: #2b5cff;
   --accent-soft: #eef3ff;
   --shadow: 0 1px 2px rgba(23,31,54,.04), 0 14px 30px -24px rgba(23,31,54,.40);
+  --titlebar-h: 72px;
+  --d-anim: 500ms;
+  --batt-ok: #22c55e;
+  --batt-warn: #eab308;
+  --batt-low: #f97316;
+  --batt-crit: #dc2626;
 }
 body {
   margin: 0; font-family: "Segoe UI", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -57,7 +63,7 @@ body {
 /* ---------- 顶栏 ---------- */
 header {
   display: flex; align-items: center; gap: 10px;
-  height: 56px;
+  height: var(--titlebar-h);
   background: rgba(255,255,255,.42);
   -webkit-backdrop-filter: blur(20px) saturate(185%);
   backdrop-filter: blur(20px) saturate(185%);
@@ -69,14 +75,14 @@ header {
 .dot.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.14), 0 0 9px rgba(34,197,94,.5); }
 h1 { font-size: 16.5px; margin: 0; font-weight: 650; letter-spacing: .3px; }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 26px;
-  padding: 0 10px; border-radius: 999px; background: rgba(255,255,255,.58);
+  display: inline-flex; align-items: center; gap: 6px; height: 30px;
+  padding: 0 11px; border-radius: 999px; background: rgba(255,255,255,.58);
   border: 1px solid rgba(255,255,255,.8); color: var(--text-mid);
-  font-size: 13.5px; white-space: nowrap;
+  font-size: 14.5px; white-space: nowrap;
 }
 header.titlebar {
   display: flex; align-items: center; gap: 10px;
-  padding: 0 22px; height: 56px;
+  padding: 0 22px; height: var(--titlebar-h);
   background: rgba(255,255,255,.42);
   -webkit-backdrop-filter: blur(20px) saturate(185%);
   backdrop-filter: blur(20px) saturate(185%);
@@ -91,7 +97,27 @@ header.titlebar .drag-zone {
 .chip.wired { color: #15803d; background: rgba(34,197,94,.14); border-color: rgba(34,197,94,.45); font-weight: 600; }
 .chip.wireless { color: #1d4ed8; background: rgba(43,92,255,.12); border-color: rgba(43,92,255,.42); font-weight: 600; }
 .chip.offline { color: #c02626; background: rgba(220,38,38,.12); border-color: rgba(220,38,38,.42); font-weight: 600; }
-.chip .ico { font-size: 13.5px; line-height: 1; }
+.chip .ico { font-size: 15px; line-height: 1; }
+
+/* ---------- 电量 chip（5 格电池 + 充电动画） ---------- */
+/* 电量 chip：恢复淡白胶囊 + 电池本体加内描边，提高对比度 */
+.chip.batt { gap: 7px; background: rgba(255,255,255,.55); border-color: rgba(255,255,255,.92); }
+.batt-ico { display: inline-flex; align-items: center; }
+.batt-cell { display: flex; align-items: stretch; gap: 2px; padding: 2px; height: 18px; border-radius: 4px; background: #dcdfe6; box-shadow: inset 0 0 0 1px rgba(70,80,100,.30); }
+.batt-seg { position: relative; width: 5px; border-radius: 2px; background: rgba(0,0,0,.07); overflow: hidden; }
+.batt-seg b { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; border-radius: 2px;
+  background: var(--batt-ok); opacity: 0; transition: opacity 160ms ease, background-color var(--d-anim) ease; }
+.batt-tip { width: 2px; height: 8px; border-radius: 0 2px 2px 0; background: #cfd4dd; margin-left: 1.5px; }
+.batt-pct { font-variant-numeric: tabular-nums; font-weight: 650; min-width: 3.2ch; text-align: right; }
+.batt-note { display: inline-grid; grid-template-columns: 0fr; opacity: 0; color: var(--text-dim); font-weight: 400;
+  transition: grid-template-columns var(--d-anim) cubic-bezier(.2,0,0,1), opacity var(--d-anim) ease; }
+.batt-note.show { grid-template-columns: 1fr; opacity: 1; }
+.batt-note > span { overflow: hidden; white-space: nowrap; min-width: 0; }
+.chip.batt.batt-crit { color: var(--batt-crit); background: rgba(220,38,38,.10); border-color: rgba(220,38,38,.38); }
+@media (prefers-reduced-motion: reduce) {
+  .batt-seg b { transition: none !important; }
+  .batt-note { transition: none !important; }
+}
 .sub { color: var(--text-dim); font-size: 13.5px; }
 .spacer { margin-left: auto; }
 
@@ -479,7 +505,7 @@ setTimeout(function () {
       <h1>DMLit</h1>
     </div>
     <span class="chip"><span class="sub" id="dev">VEGA108 · 连接中…</span></span>
-    <span class="chip ghost"><span class="ico">🔋</span><span id="batteryInfo">读取中…</span></span>
+    <span class="chip ghost batt" id="batteryChip"><span class="batt-ico"><span class="batt-cell"><i class="batt-seg"><b></b></i><i class="batt-seg"><b></b></i><i class="batt-seg"><b></b></i><i class="batt-seg"><b></b></i><i class="batt-seg"><b></b></i></span><span class="batt-tip"></span></span><span class="batt-pct" id="battPct">--</span><span class="batt-note" id="battNote"><span></span></span></span>
     <div class="spacer"></div>
     <span class="chip ghost" id="connChip">连接方式…</span>
     <button class="stop" id="refreshBtn">刷新键盘连接状态</button>
@@ -1222,29 +1248,126 @@ setTimeout(function () {
       });
     });
 
-    // ---- 电池 ----
+    // ---- 电量：状态机 + 前台 60 s / 后台 300 s 轮询（v0.3） ----
+    var BATT = { level: null, charging: false, timer: null, anim: null, step: 0, fg: 60000, bg: 300000 };
+
+    function battStage(level) {
+      if (level >= 75) return 'ok';
+      if (level >= 50) return 'warn';
+      if (level >= 25) return 'low';
+      return 'crit';
+    }
+
+    function battPaint(n, color) {
+      var fills = document.querySelectorAll('#batteryChip .batt-seg > b');
+      for (var i = 0; i < fills.length; i++) {
+        fills[i].style.backgroundColor = color;
+        fills[i].style.opacity = (i < n) ? '1' : '0';
+      }
+    }
+
+    function battStopChargeAnim() {
+      if (BATT.anim) { clearInterval(BATT.anim); BATT.anim = null; }
+      BATT.step = 0;
+    }
+
+    function battReduced() {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function battNote(text) {
+      var note = document.getElementById('battNote');
+      if (!note) return;
+      var inner = note.firstElementChild || note;
+      if (text) {
+        inner.textContent = text;
+        note.classList.add('show');
+      } else {
+        note.classList.remove('show');
+      }
+    }
+
+    function battRender(level, charging) {
+      var chip = document.getElementById('batteryChip');
+      var pct = document.getElementById('battPct');
+      if (!chip || !pct) return;
+      var fills = document.querySelectorAll('#batteryChip .batt-seg > b');
+      if (!fills.length) return;
+      chip.classList.remove('batt-ok', 'batt-warn', 'batt-low', 'batt-crit', 'unknown');
+      battStopChargeAnim();
+      if (level === null || typeof level !== 'number') {
+        // 未知态：5 格全红 + 提示词（提示词出现时胶囊宽度 500 ms 内撑开）
+        chip.classList.add('unknown');
+        chip.title = '电量待读取';
+        battPaint(fills.length, 'var(--batt-crit)');
+        pct.textContent = '--';
+        battNote('电量待读取，请稍等。');
+        BATT.level = null;
+        BATT.charging = false;
+        return;
+      }
+      var stage = battStage(level);
+      var color = 'var(--batt-' + stage + ')';
+      chip.classList.add('batt-' + stage);
+      chip.title = '电量 ' + level + '%' + (charging ? '（充电中）' : '');
+      pct.textContent = level + '%';
+      // 每 20% 一格：100%→5 格，80%→4 格，60%→3 格，40%→2 格，20%→1 格，0%→0 格
+      var cells = Math.max(0, Math.min(fills.length, Math.ceil(level / 20)));
+      if (charging) {
+        chip.classList.add('charging');
+        battNote('充电中');
+        if (battReduced()) {
+          battPaint(Math.max(1, cells), color);
+        } else {
+          // 充电动画：从左到右逐格填满 → 空电池 → 循环
+          battPaint(0, color);
+          BATT.anim = setInterval(function () {
+            BATT.step = (BATT.step + 1) % (fills.length + 1);
+            battPaint(BATT.step, color);
+          }, 800);   // 充电逐格间隔：一格 800 ms，6 步一轮约 4.8 s
+        }
+      } else {
+        chip.classList.remove('charging');
+        battPaint(cells, color);
+        battNote(null);
+      }
+      BATT.level = level;
+      BATT.charging = !!charging;
+    }
     async function refreshBattery(attempt) {
       attempt = attempt || 0;
-      const el = document.getElementById('batteryInfo');
-      let done = false;
+      var done = false;
       try {
-        const b = await api.battery();
-        if (b && b.ok) {
-          el.textContent = '电量 ' + b.level + '%' + (b.charging ? ' · 充电中' : '');
+        var b = await api.battery();
+        if (b && b.ok && typeof b.level === 'number' && b.level >= 0 && b.level <= 100) {
+          battRender(b.level, !!b.charging);
           done = true;
         } else if (b && b.reason === 'wired_only') {
-          el.textContent = '无线模式无法读取';
+          battRender(null, false);
           done = true;
         }
       } catch (e) {}
       // 启动瞬间预览线程可能正占着 HID 读缓冲，失败就隔 1.2 秒重试
       if (!done) {
         if (attempt < 2) setTimeout(function () { refreshBattery(attempt + 1); }, 1200);
-        else el.textContent = '读不到电量';
+        else battRender(null, false);
       }
     }
-    setTimeout(function () { refreshBattery(0); }, 1500);
-    setInterval(function () { refreshBattery(0); }, 600000);
+
+    // 用 setTimeout 链而不是 setInterval：切换前后台时先清旧定时器，避免双读
+    function battPeriod() { return document.hidden ? BATT.bg : BATT.fg; }
+    function battSchedule(delay) {
+      if (BATT.timer) { clearTimeout(BATT.timer); BATT.timer = null; }
+      BATT.timer = setTimeout(function () {
+        refreshBattery(0);
+        battSchedule(battPeriod());
+      }, delay);
+    }
+    document.addEventListener('visibilitychange', function () {
+      battSchedule(document.hidden ? BATT.bg : 0);   // 切回前台立即补读一次
+    });
+    window.addEventListener('focus', function () { if (!document.hidden) battSchedule(0); });
+    setTimeout(function () { refreshBattery(0); battSchedule(battPeriod()); }, 1500);
 
     // ---- 读取键盘当前灯效状态 ----
     setCustomModeUI(false);   // 默认不是自定义模式，先把下面那排禁用

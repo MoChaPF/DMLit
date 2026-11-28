@@ -11,7 +11,8 @@ Lighting control tool for the **WEIKAV VEGA108** keyboard. Works over USB and 2.
 - **Firmware effects** (19): solid, single-key glow, single-key fade, breathing, starfield, snowfall, blooming, spectrum cycle, colorful spring, multicolor, wave flow, rainbow windmill, touch trigger, one stone two birds, ripple spread, endless flow, layered peaks, slanting rain, ping-pong
 - **Music reactive**: captures system audio, four modes (bars / volcano / rainbow / RGB pulse)
 - **Real-time color readback**: reads per-key colors (USB `cmd 51`, wireless `cmd 59`)
-- **Battery level**: works on both USB and 2.4G
+- **Battery level**: works on both USB and 2.4G, **including charging state**; the titlebar shows a 5-cell battery icon (20% per cell) with a four-tier colour scale (green/yellow/orange/red), a cell-by-cell fill animation while charging, and `--` plus a hint when the level cannot be read
+- **Battery polling**: every 60 s in the foreground, every 300 s in the background, plus one immediate re-read when the window returns to the foreground (see the v1.0.7 notes in [CHANGELOG_EN](CHANGELOG_EN.md) for why the interval is this long)
 - **Per-key coloring**: pick a color first, then click a keycap to paint it; select all / WASD / number row / arrow keys to recolor in bulk (keyboard mode 20, persisted via `SET_CUSTOM_LED_DATA`, so it no longer rolls back after a few seconds)
 - **Key remapping**: click **改键**, select a key on the keyboard layout, then pick a new keycode — written straight to the keyboard (`SET_KEY=34` full-table write, `GET_KEY=18` readback). Don't remap the Fn key (`0xAF`), it's a firmware special key
 - Color, brightness, speed and direction controls

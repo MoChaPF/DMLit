@@ -28,3 +28,8 @@ env/
 # 系统
 Thumbs.db
 desktop.ini
+# 本地备份 / 临时脚本（不进仓库）
+*.bak-*
+_probe*
+*.lnk
+LumoLite/

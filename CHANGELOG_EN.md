@@ -2,6 +2,39 @@
 
 [中文](CHANGELOG.md) | **English**
 
+## v1.0.7 — 2026-11-28
+
+### Added
+
+- **Redesigned battery indicator**: the titlebar now shows a **battery icon** (shell + side terminal + **5 cells**), 5% of capacity per cell at 20% increments, cells are on/off only (no half-cells); the percentage is always visible; colour changes by tier: green (>=75) / yellow (50-74) / orange (25-49) / red (<25).
+- **Charging animation**: while charging the 5 cells fill left to right (**800 ms per cell**) → all cells clear to an empty battery → loop. Disabled under `prefers-reduced-motion` (shows the current cell count instead).
+- **Unknown state**: when the level cannot be read it shows `--` with all 5 cells red and the hint "电量待读取，请稍等。", clearly distinct from a real 0%.
+- Titlebar height 56 → 72 px; chip and font sizes scaled up so the battery area is easier to read.
+
+### Fixed
+
+- **In 2.4G wireless mode the level was always 0% and "charging" never appeared**: the old code read `r[6]` of the `cmd 59` response, which we measured to be constant 0 and is *not* the battery level.
+  - Wired and wireless now **both use `cmd 16`**: `base+25` = level (0-100), `base+26` = charging flag (1 = charging).
+  - Measured on 2.4G (0xFF60): `read_battery_cmd16` returns `(36, True)`; the flag flips both ways (0↔1) in step with plugging/unplugging the charger.
+  - The old claim in `docs/键盘手册.md` and in the protocol notes has been corrected.
+- **Chip width used to snap**: the pill grew/shrank instantly when the hint text appeared or disappeared; it now transitions over 500 ms (`inline-grid` `0fr → 1fr`; on collapse the text is kept and only clipped, otherwise the width would collapse instantly).
+
+### Changed: battery polling cadence (**60 s foreground / 300 s background**)
+
+| Situation | Interval |
+|---|---|
+| Startup | one read 1.5 s after launch |
+| Foreground (window visible) | every **60 s** |
+| Background (minimized / in tray) | every **300 s** |
+| Returning to foreground | **one immediate re-read**, then back to 60 s |
+
+**Why so slow?** Three hard constraints stack up:
+
+1. **The level itself barely moves.** This keyboard has a large battery and a small charging current; a full charge takes hours, and the firmware reports an integer percentage. Reading every 10 s instead of every 60 s shows practically the same number and just burns the channel.
+2. **The HID channel is exclusive.** Battery reads and the LED preview share one `io_lock`. A battery read (`cmd 16`) holds the lock for **4.7 ms** on average (8.6 ms worst case), while the preview thread reads a whole LED frame every 33 ms and holds the lock for **25 ms** per frame (4 round trips on wireless). The preview already occupies roughly 76% of the time slice, so more frequent battery reads only increase the chance of dropping preview frames.
+3. **Background windows are throttled by the browser.** Once hidden, Chromium clamps page timers to roughly once per minute. 60 s sits right on that floor and would get stretched; **300 s is far above it** and fires on time. The background UI does not need live updates anyway (the tray menu reads the latest cached value when opened).
+
+On top of that, returning to the foreground triggers **one immediate re-read**, so what you see is the current level rather than a stale one.
 ## v1.0.6 — 2026-11-10
 
 ### Fixed

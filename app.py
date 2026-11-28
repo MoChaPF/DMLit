@@ -739,6 +739,28 @@ class RippleEngine:
             time.sleep(1.0 / self.fps)
 
 
+def read_battery_cmd16(kb):
+    """用 cmd 16 读电量：有线和 2.4G 无线通道都支持，偏移相同
+    （base+25 = 电量 0-100，base+26 = 充电标志）。返回 (level, charging) 或 None。"""
+    try:
+        with kb.io_lock:
+            for _ in range(2):
+                kb._request(16, 24, 0)
+                r = kb._read_match(16, None, tries=2, timeout=300)
+                if not r:
+                    continue
+                base = 0 if r[0] == 0x55 else 1
+                if len(r) <= base + 26:
+                    continue
+                level = r[base + 25]
+                charging = r[base + 26]
+                if 0 <= level <= 100:
+                    return level, bool(charging)
+    except Exception:
+        pass
+    return None
+
+
 class Api:
     def __init__(self):
         self.kb = Keyboard()
@@ -1100,37 +1122,28 @@ class Api:
         return load_paint()
 
     def battery(self):
-        """读电量：有线用 cmd 16，无线用 cmd 59 响应里的电量字节。"""
-        if self.kb.page == 0xFF60:
+        """读电量与充电状态：cmd 16 在有线和 2.4G 无线下都可用；
+        无线失败时退回 cmd 59 的旧路径（只有电量，无充电标志）。"""
+        if self.kb.page not in (0xFF68, 0xFF60):
+            return {'ok': False, 'reason': 'wired_only'}
+        wireless = self.kb.page == 0xFF60
+        res = read_battery_cmd16(self.kb)
+        if res:
+            level, charging = res
+            self._batt_level = level
+            self._batt_charging = charging
+            out = {'ok': True, 'level': level, 'charging': 1 if charging else 0}
+            if wireless:
+                out['wireless'] = True
+            return out
+        if wireless:
             lv = self.kb.battery_24g()
             if lv is None:
-                return {'ok': False, 'reason': 'wired_only'}
+                return {'ok': False, 'reason': 'wireless_read_failed'}
             self._batt_level = max(0, min(100, lv))
             self._batt_charging = False
-            return {'ok': True, 'level': self._batt_level, 'charging': False, 'wireless': True}
-        if self.kb.page != 0xFF68:
-            return {'ok': False, 'reason': 'wired_only'}
-        try:
-            # 独占 IO 即可，不用停预览线程（停线程反而可能卡在它持有的锁上）
-            with self.kb.io_lock:
-                for _ in range(2):
-                    self.kb._request(16, 24, 0)
-                    r = self.kb._read_match(16, None, tries=2, timeout=300)
-                    if not r:
-                        continue
-                    base = 0 if r[0] == 0x55 else 1
-                    if len(r) <= base + 26:
-                        continue
-                    level = r[base + 25]
-                    charging = r[base + 26]
-                    if 0 <= level <= 100:
-                        self._batt_level = level
-                        self._batt_charging = bool(charging)
-                        return {'ok': True, 'level': level, 'charging': 1 if charging else 0}
-            return {'ok': False}
-        except Exception as e:
-            print('BATTERY err:', repr(e), flush=True)
-            return {'ok': False}
+            return {'ok': True, 'level': self._batt_level, 'charging': 0, 'wireless': True}
+        return {'ok': False, 'reason': 'wired_read_failed'}
 
     def metrics(self):
         """性能面板：进程 CPU/内存 + 各线程 CPU 占用（两次采样算增量）"""
